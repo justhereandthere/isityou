@@ -9,6 +9,7 @@ const C = vi.hoisted(() => ({
   signed: vi.fn(async () => "0xdead"),
   askTx: vi.fn(async () => "0x" + "1".repeat(64)),
   ada: vi.fn(async () => "0xada"),
+  canAnswer: vi.fn(async () => {}),
   question: { asker: "0x68e5bc90e79fdb8a084b20161047939e1104950d", contact: "0x2525648ec47b2dc75dc195ea2aa4148deefa5a42" } as Record<string, unknown>,
 }));
 vi.mock("../server/reads.js", () => ({
@@ -28,13 +29,14 @@ vi.mock("../server/relayer.js", () => ({
   },
 }));
 vi.mock("../server/ada.js", async (orig) => ({ ...(await orig<typeof import("../server/ada.js")>()), adaSign: C.ada }));
-vi.mock("../server/checks.js", async (orig) => ({ ...(await orig<typeof import("../server/checks.js")>()), verifySigned: C.signed, checkAskTx: C.askTx }));
+vi.mock("../server/checks.js", async (orig) => ({ ...(await orig<typeof import("../server/checks.js")>()), verifySigned: C.signed, checkAskTx: C.askTx, contactCanAnswer: C.canAnswer }));
 
 import { POST as ask } from "../api/ask.js";
 import { POST as answer } from "../api/answer.js";
 import { POST as ada } from "../api/ada.js";
 import { POST as impostor } from "../api/impostor.js";
 import { RelayRefused } from "../server/relayer.js";
+import { questionCode } from "../src/lib/chain.js";
 
 const ME = "qor1drjmey88nldc5zztyqtpq3unncgsf9gdc40345";
 const ADA_QOR = "qor1y5jkfrky0vkuwhwpjh4z4fq53hh05kjz0kypth";
@@ -45,7 +47,9 @@ const call = (fn: (r: Request) => Promise<Response>, body: object | string) =>
 const lines = async (r: Response) => (await r.text()).trim().split("\n").map((l) => JSON.parse(l));
 const end = async (fn: (r: Request) => Promise<Response>, body: object | string) => (await lines(await call(fn, body))).at(-1);
 const later = () => String(Math.floor(Date.now() / 1000) + 900);
-const askBody = () => ({ code: CODE, asker: ME, contact: ADA_QOR, expiry: later(), askTx: "F".repeat(64) });
+const SALT = "0x" + "5a".repeat(32);
+const askBody = () => ({ salt: SALT, seconds: 900, asker: ME, contact: ADA_QOR, askTx: "F".repeat(64) });
+const DERIVED = questionCode("0x68e5bc90e79fdb8a084b20161047939e1104950d", ADA, 900, SALT as `0x${string}`);
 
 beforeEach(() => {
   C.check = 0;
@@ -62,27 +66,49 @@ describe("ask", () => {
   it("streams each step and records the question", async () => {
     const l = await lines(await call(ask, askBody()));
     expect(l.map((x) => x.step)).toEqual(["read", "transfer", "dryrun", "window", "write", "done"]);
-    expect(l.at(-1)).toMatchObject({ code: CODE, tx: "0xabc", block: "7" });
+    expect(l.at(-1)).toMatchObject({ code: DERIVED, tx: "0xabc", block: "7" });
   });
-  it("checks the transfer against the asker, the contact and the code", async () => {
+  it("derives the code from asker, contact, time open and salt, and checks the transfer carries it", async () => {
     await lines(await call(ask, askBody()));
-    expect(C.askTx).toHaveBeenCalledWith("F".repeat(64), ME, ADA_QOR, CODE);
+    expect(C.askTx).toHaveBeenCalledWith("F".repeat(64), ME, ADA_QOR, DERIVED);
   });
-  it("relays ask with EVM addresses, the expiry and the transfer as bytes32", async () => {
-    const b = askBody();
-    await lines(await call(ask, b));
-    expect(C.relay).toHaveBeenCalledWith("ask", [CODE, "0x68e5bc90e79fdb8a084b20161047939e1104950d", ADA, BigInt(b.expiry), "0x" + "1".repeat(64)]);
+  it("ignores any code the caller sends: a code read off the chain cannot be recorded for other people", async () => {
+    await lines(await call(ask, { ...askBody(), code: CODE }));
+    expect(C.askTx).toHaveBeenCalledWith("F".repeat(64), ME, ADA_QOR, DERIVED);
+    expect(C.relay.mock.calls[0][1][0]).toBe(DERIVED);
+  });
+  it("a different salt, time or contact gives a different code", () => {
+    const other = (o: Partial<{ s: number; salt: string; c: string }>) =>
+      questionCode("0x68e5bc90e79fdb8a084b20161047939e1104950d", (o.c ?? ADA) as `0x${string}`, o.s ?? 900, (o.salt ?? SALT) as `0x${string}`);
+    expect(other({ s: 3600 })).not.toBe(DERIVED);
+    expect(other({ salt: "0x" + "5b".repeat(32) })).not.toBe(DERIVED);
+    expect(other({ c: "0x68e5bc90e79fdb8a084b20161047939e1104950e" })).not.toBe(DERIVED);
+    expect(other({})).toBe(DERIVED);
+  });
+  it("sets the closing time itself, from the time open the code was made with", async () => {
+    const before = Math.floor(Date.now() / 1000);
+    await lines(await call(ask, askBody()));
+    const expiry = Number(C.relay.mock.calls[0][1][3]);
+    expect(expiry).toBeGreaterThanOrEqual(before + 900);
+    expect(expiry).toBeLessThanOrEqual(before + 902);
+  });
+  it("refuses a contact who cannot answer yet, before checking the transfer", async () => {
+    const { Refusal } = await import("../server/http.js");
+    C.canAnswer.mockRejectedValueOnce(new Refusal("No post-quantum key on chain.", 422, "NoKey"));
+    expect(await end(ask, askBody())).toMatchObject({ step: "error", at: "read", code: "NoKey" });
+    expect(C.askTx).not.toHaveBeenCalled();
   });
   it("refuses asking yourself before touching the chain", async () => {
     expect(await end(ask, { ...askBody(), contact: ME })).toMatchObject({ step: "error", at: "read", code: "BadQuestion" });
     expect(C.askTx).not.toHaveBeenCalled();
   });
   it.each([
-    ["a malformed code", { code: "0x12" }],
     ["a missing asker", { asker: undefined }],
     ["a contact that is not qor1", { contact: "0x2525648ec47b2dc75dc195ea2aa4148deefa5a42" }],
-    ["a closing time past a day", { expiry: String(Math.floor(Date.now() / 1000) + 2 * 86400) }],
-    ["a closing time in the past", { expiry: "1" }],
+    ["a time open other than 15 minutes, an hour or a day", { seconds: 61 }],
+    ["a time open of more than a day", { seconds: 2 * 86400 }],
+    ["a malformed salt", { salt: "0x12" }],
+    ["no salt", { salt: undefined }],
   ])("refuses %s at the read step", async (_w, over) => {
     expect(await end(ask, { ...askBody(), ...over })).toMatchObject({ step: "error", at: "read" });
     expect(C.relay).not.toHaveBeenCalled();
@@ -105,7 +131,8 @@ describe("ask", () => {
   it("hides internal errors behind a plain message", async () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     C.relay.mockRejectedValue(new Error("socket hang up"));
-    expect(await end(ask, askBody())).toMatchObject({ step: "error", at: "write", error: "Something went wrong on our side.", detail: "socket hang up" });
+    const e = await end(ask, askBody());
+    expect(e).toEqual({ step: "error", at: "write", error: "Something went wrong on our side." });
     spy.mockRestore();
   });
 });

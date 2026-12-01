@@ -20,9 +20,8 @@ export async function guarded(fn: () => Promise<Response>): Promise<Response> {
     return await fn();
   } catch (err) {
     if (err instanceof Refusal) return json({ error: err.message, code: err.code }, err.status);
-    console.error(err);
-    const message = err instanceof Error ? err.message : String(err);
-    return json({ error: "Something went wrong on our side.", detail: message.slice(0, 300) }, 500);
+    console.error(err); // details stay in the server log
+    return json({ error: "Something went wrong on our side." }, 500);
   }
 }
 

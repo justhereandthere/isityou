@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Hex } from "viem";
 import { ADA_EVM, REFUSALS, askMemo, explorerNativeTx, explorerTx, shortCode, type Verdict } from "../lib/chain.js";
 import { date, short, until } from "../lib/format.js";
-import { nameFor } from "../lib/names.js";
+import { askedHere, nameFor } from "../lib/names.js";
 import { signText } from "../lib/qorex.js";
 import { answerMessage, findAnswerTx, loadQuestion, toQor, type Question as Q } from "../lib/read.js";
 import { runSteps, type StepState } from "../lib/steps.js";
@@ -75,7 +75,10 @@ export default function Question({ hex }: { hex: string }) {
   // The chain's verdict, made live: an open question whose time ran out reads as expired at once.
   const verdict: Verdict | undefined = data ? (data.verdict === "open" && q && now > Number(q.expiry) ? "expired" : data.verdict) : undefined;
   const isAda = !!q && q.contact.toLowerCase() === ADA_EVM.toLowerCase();
-  const name = q ? nameFor(code, q.contact) : null;
+  const name = q ? nameFor(code, q.contact, toQor(q.contact)) : null;
+  // A confirmation answers the question it was asked with, by whoever asked it. Someone shown a link to
+  // somebody else's question (by the very chat they doubt, say) must not read it as an answer to theirs.
+  const mine = !!q && (askedHere(code, q.contact, toQor(q.contact)) || (!!w.wallet && w.wallet.evm.toLowerCase() === q.asker.toLowerCase()));
   const them = name ?? (q ? short(toQor(q.contact), 10, 6) : "them");
   const iAmContact = !!w.wallet && !!q && w.wallet.evm.toLowerCase() === q.contact.toLowerCase();
   const iAmAsker = !!w.wallet && !!q && w.wallet.evm.toLowerCase() === q.asker.toLowerCase();
@@ -231,6 +234,15 @@ export default function Question({ hex }: { hex: string }) {
                   Only the key {name ? `${name}'s` : "their"} account registered can answer. Closes {until(Number(q!.expiry), now)}.
                 </p>
               </div>
+            </div>
+          )}
+
+          {q && !mine && !isAda && verdict !== "missing" && (
+            <div className="notice amber" style={{ margin: "0 24px 18px" }}>
+              <strong>This is not your question.</strong> It was asked by{" "}
+              <span className="mono">{short(toQor(q.asker), 10, 6)}</span> on {date(q.askedAt)}
+              {verdict === "confirmed" ? <>, and the answer proves only that the key answered <em>them</em>.</> : "."} If someone sent you this link to
+              prove who they are, it proves nothing to you: <a href="/ask">ask your own question</a>.
             </div>
           )}
 

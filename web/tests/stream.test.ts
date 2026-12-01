@@ -27,7 +27,9 @@ describe("stepStream", () => {
     const r = stepStream(async () => {
       throw new Error("boom");
     });
-    expect((await lines(r)).at(-1)).toMatchObject({ step: "error", at: "start", error: "Something went wrong on our side.", detail: "boom" });
+    const end = (await lines(r)).at(-1);
+    expect(end).toEqual({ step: "error", at: "start", error: "Something went wrong on our side." });
+    expect(JSON.stringify(end)).not.toContain("boom");
     spy.mockRestore();
   });
 });

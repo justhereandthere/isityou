@@ -30,7 +30,7 @@ function List({ items, side }: { items: Row[] | null; side: "for" | "by" }) {
     <ul className="qlist">
       {items.map(({ code, q, verdict }) => {
         const other = side === "for" ? q.asker : q.contact;
-        const label = side === "by" ? nameFor(code, q.contact) : q.asker.toLowerCase() === ADA_EVM.toLowerCase() ? "Ada" : null;
+        const label = side === "by" ? nameFor(code, q.contact, toQor(q.contact)) : q.asker.toLowerCase() === ADA_EVM.toLowerCase() ? "Ada" : null;
         const [cls, text] = STAMP[verdict];
         return (
           <li key={code}>

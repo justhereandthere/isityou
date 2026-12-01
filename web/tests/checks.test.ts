@@ -3,10 +3,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const M = vi.hoisted(() => ({ used: vi.fn(async () => false), verify: vi.fn(async () => ({ possessionProven: true })) }));
 vi.mock("@qorechain/qoresign/network", () => ({ inspectTransaction: vi.fn(), verifyMessageWithChain: M.verify }));
-vi.mock("../server/reads.js", () => ({ askTxUsed: M.used }));
+vi.mock("../server/reads.js", () => ({ askTxUsed: M.used, keyOf: vi.fn() }));
 
 import { ADA_QOR, askMemo } from "../src/lib/chain.js";
-import { checkAskTx, codeOf, evmOf, expiryOf, verifySigned } from "../server/checks.js";
+import { checkAskTx, codeOf, contactCanAnswer, evmOf, saltOf, verifySigned } from "../server/checks.js";
 
 const ME = "qor1drjmey88nldc5zztyqtpq3unncgsf9gdc40345";
 const OTHER = "qor1nzj0ddveswlhp3nsen7j5zul0snqz7hdwulc7j";
@@ -90,17 +90,25 @@ describe("question codes", () => {
   });
 });
 
-describe("closing times", () => {
-  const now = 1_764_000_000;
-  it("accepts fifteen minutes, an hour and a day", () => {
-    for (const s of [900, 3600, 86400]) expect(expiryOf(String(now + s), now)).toBe(BigInt(now + s));
+describe("salts", () => {
+  it("accepts 32 bytes of lowercase hex", () => expect(saltOf(CODE)).toBe(CODE));
+  it.each([undefined, 7, "", "0x" + "AB".repeat(32), "0x12"])("refuses %j", (v) => expect(() => saltOf(v)).toThrow(/salt/));
+});
+
+describe("who can be asked", () => {
+  const key = (registered: boolean, proven: boolean, algorithmId = 1) => async () => ({ registered, proven, algorithmId });
+  it("a contact with a proven ML-DSA-87 key", async () => {
+    await expect(contactCanAnswer("0x01" as never, key(true, true))).resolves.toBeUndefined();
   });
-  it("refuses more than a day", () => expect(() => expiryOf(String(now + 86401), now)).toThrow(/a day at most/));
-  it("refuses the past and the next minute", () => {
-    expect(() => expiryOf(String(now - 1), now)).toThrow(/before anyone/);
-    expect(() => expiryOf(String(now + 60), now)).toThrow(/before anyone/);
+  it("not a contact with no key: a key registered after the question could otherwise answer it", async () => {
+    await expect(contactCanAnswer("0x01" as never, key(false, false))).rejects.toMatchObject({ code: "NoKey" });
   });
-  it.each([undefined, 5, "soon", "-1", "1e9"])("refuses %j", (v) => expect(() => expiryOf(v, now)).toThrow(/malformed/));
+  it("not a contact whose key was registered without proof of possession", async () => {
+    await expect(contactCanAnswer("0x01" as never, key(true, false))).rejects.toMatchObject({ code: "KeyNotProven" });
+  });
+  it("not a key of another algorithm", async () => {
+    await expect(contactCanAnswer("0x01" as never, key(true, true, 2))).rejects.toMatchObject({ code: "NoKey" });
+  });
 });
 
 describe("signatures", () => {

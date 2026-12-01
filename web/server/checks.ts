@@ -3,9 +3,9 @@ import { MsgSend } from "cosmjs-types/cosmos/bank/v1beta1/tx";
 import { bech32ToHex } from "@qorechain/sdk";
 import type { MessageSignature } from "@qorechain/qoresign";
 import { inspectTransaction, verifyMessageWithChain } from "@qorechain/qoresign/network";
-import { CHAIN_ID, MAX_OPEN, REFUSALS, REST, RPC, askMemo } from "../src/lib/chain.js";
+import { CHAIN_ID, REFUSALS, REST, RPC, askMemo } from "../src/lib/chain.js";
 import { Refusal } from "./http.js";
-import { askTxUsed } from "./reads.js";
+import { askTxUsed, keyOf } from "./reads.js";
 
 export const QOR_ADDR = /^qor1[02-9ac-hj-np-z]{38}$/;
 
@@ -20,13 +20,20 @@ export function codeOf(v: unknown): `0x${string}` {
   return v as `0x${string}`;
 }
 
-/** The closing time a person picked: in the future, and at most a day away. */
-export function expiryOf(v: unknown, now = Math.floor(Date.now() / 1000)): bigint {
-  if (typeof v !== "string" || !/^\d{1,12}$/.test(v)) throw new Refusal("The closing time is malformed.", 400, "expiry");
-  const e = BigInt(v);
-  if (e <= BigInt(now + 60)) throw new Refusal("The question would close before anyone could answer it.", 400, "expiry");
-  if (e > BigInt(now + MAX_OPEN)) throw new Refusal("A question stays open for a day at most.", 400, "expiry");
-  return e;
+/** The asker's secret salt: 32 bytes as 0x-prefixed lowercase hex. */
+export function saltOf(v: unknown): `0x${string}` {
+  if (typeof v !== "string" || !/^0x[0-9a-f]{64}$/.test(v)) throw new Refusal("The question's salt is malformed.", 400, "salt");
+  return v as `0x${string}`;
+}
+
+/**
+ * Only a contact whose ML-DSA-87 key is registered and proven now can be asked. A key registered after the
+ * question (by someone holding only the account's classical key, say) can then never be the one that answers.
+ */
+export async function contactCanAnswer(contact: `0x${string}`, read = keyOf): Promise<void> {
+  const k = await read(contact);
+  if (!k.registered || k.algorithmId !== 1) throw new Refusal(`${REFUSALS[6].title}. They need to send one transaction from QoreX first; that registers it.`, 422, "NoKey");
+  if (!k.proven) throw new Refusal(`${REFUSALS[7].title}. ${REFUSALS[7].detail}`, 422, "KeyNotProven");
 }
 
 /** Both halves of a QoreX message signature, against the key the signer registered on chain. */

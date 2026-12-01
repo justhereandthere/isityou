@@ -1,4 +1,5 @@
 // What the page and the server agree on. No secrets: this file is shipped to the browser.
+import { encodePacked, keccak256, type Hex } from "viem";
 
 export const CHAIN_ID = "qorechain-diana";
 export const EVM_RPC = "https://evm-testnet.qore.host";
@@ -27,7 +28,15 @@ export const WINDOWS = [
 ] as const;
 export const MAX_OPEN = 24 * 60 * 60;
 
-/** A question code is 32 random bytes; people see its first 6 bytes as three groups, like "4f2a·91c0·7be3". */
+/**
+ * A question's code is derived, not chosen: keccak256(asker, contact, seconds open, salt). The salt is 32 random
+ * bytes only the asker's browser and the server see; the memo carries just the code. So a code read off the
+ * chain cannot be recorded first by someone else, for other people or with another closing time.
+ */
+export const questionCode = (asker: Hex, contact: Hex, seconds: number, salt: Hex): Hex =>
+  keccak256(encodePacked(["address", "address", "uint32", "bytes32"], [asker, contact, seconds, salt]));
+
+/** A question code is 32 bytes; people see its first 6 bytes as three groups, like "4f2a·91c0·7be3". */
 export const shortCode = (code: string) => {
   const h = code.replace(/^0x/, "").slice(0, 12).toUpperCase();
   return `${h.slice(0, 4)}·${h.slice(4, 8)}·${h.slice(8, 12)}`;

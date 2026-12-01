@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { ADA_QOR, WINDOWS, askMemo, questionPath, shortCode } from "../lib/chain.js";
+import { ADA_QOR, WINDOWS, askMemo, questionCode, questionPath, shortCode } from "../lib/chain.js";
 import { freshCode, short } from "../lib/format.js";
 import { sendQor } from "../lib/qorex.js";
 import { isQor, keyStatus, toEvm } from "../lib/read.js";
 import { runSteps, type StepState } from "../lib/steps.js";
-import { remember } from "../lib/names.js";
+import { rememberAsked } from "../lib/names.js";
 import { Shell } from "../ui/Shell.js";
 import { Steps } from "../ui/Steps.js";
 import { useWallet } from "../ui/useWallet.js";
@@ -30,7 +30,7 @@ export default function Ask() {
   const [progress, setProgress] = useState<Record<string, StepState>>({});
   const [err, setErr] = useState<string | null>(null);
   // If the transfer went out but recording failed, keep it: trying again must not send a second one.
-  const [pending, setPending] = useState<{ code: `0x${string}`; expiry: number; askTx: string; contact: string } | null>(null);
+  const [pending, setPending] = useState<{ code: `0x${string}`; seconds: number; askTx: string; contact: string } | null>(null);
 
   const valid = isQor(contact.trim());
   const self = valid && w.wallet && contact.trim() === w.wallet.address;
@@ -46,13 +46,16 @@ export default function Ask() {
   }, [contact, valid]);
 
   const myKeyOk = !!w.wallet?.key?.registered && !!w.wallet.key.proven;
-  const ready = !!w.wallet && myKeyOk && valid && !self && !busy;
+  const theyCan = !!theirKey && theirKey !== "loading" && theirKey.registered && theirKey.proven;
+  const ready = !!w.wallet && myKeyOk && valid && !self && theyCan && !busy;
 
   async function record(p: NonNullable<typeof pending>) {
-    const end = await runSteps("/api/ask", { code: p.code, asker: w.wallet!.address, contact: p.contact, expiry: String(p.expiry), askTx: p.askTx }, (s) =>
+    const end = await runSteps("/api/ask", { salt, seconds: p.seconds, asker: w.wallet!.address, contact: p.contact, askTx: p.askTx }, (s) =>
       setProgress({ qorex: { s: "ok", meta: p.askTx }, ...s }),
     );
     if (end.step === "done") {
+      // Only now, with the question on record for this contact, does this browser remember it.
+      rememberAsked(p.code, p.contact, name.trim() || undefined);
       setPending(null);
       location.href = questionPath(p.code) + (demo ? "?demo=1" : "");
       return;
@@ -66,14 +69,12 @@ export default function Ask() {
     setBusy(true);
     setErr(null);
     if (pending) return record(pending);
-    const code = nextCode;
-    const expiry = Math.floor(Date.now() / 1000) + win;
+    if (!code) return;
     const to = contact.trim();
     setProgress({ qorex: { s: "run" } });
     try {
       const res = await sendQor(w.wallet.address, to, 1n, askMemo(code));
-      const p = { code, expiry, askTx: res.txHash, contact: to };
-      if (name.trim()) remember(code, name.trim());
+      const p = { code, seconds: win, askTx: res.txHash, contact: to };
       setPending(p);
       await record(p);
     } catch (e) {
@@ -98,10 +99,12 @@ export default function Ask() {
     }
   }
 
-  // The code is drawn when the page opens, so the memo shown is the memo QoreX will show.
-  // It stays the same until the question is recorded: an unrecorded code is still free to use.
-  const [nextCode] = useState(freshCode);
-  const memoPreview = askMemo(nextCode);
+  // The code is derived from you, them, the time open and a salt drawn when the page opens (and sent only to
+  // our server), so the memo shown is exactly the memo QoreX will show, and nobody who reads it on chain can
+  // record it first for other people or another closing time.
+  const [salt] = useState(freshCode);
+  const code = pending?.code ?? (w.wallet && valid && !self ? questionCode(w.wallet.evm, toEvm(contact.trim()), win, salt) : null);
+  const memoPreview = code ? askMemo(code) : "Connect QoreX and enter their address to see the memo.";
 
   return (
     <Shell here={demo ? "try" : "ask"}>
@@ -197,9 +200,10 @@ export default function Ask() {
                     <strong>They can answer.</strong> Their account has an ML-DSA-87 key on chain, registered with proof of possession.
                   </div>
                 ) : (
-                  <div className="notice amber">
-                    <strong>They have no post-quantum key yet.</strong> You can still ask: once they send any transaction from QoreX, their key is
-                    registered and they can answer before the question closes.
+                  <div className="notice red">
+                    <strong>They can't answer yet: their account has no proven post-quantum key.</strong> Ask them, another way than the chat in
+                    doubt, to send any transaction from QoreX once; that registers it. Only a key on record before the question can answer it, so
+                    a key someone registers later can never say yes for them.
                   </div>
                 )
               )}
@@ -220,7 +224,7 @@ export default function Ask() {
               <p className="small muted" style={{ margin: "16px 0 6px" }}>
                 QoreX will ask you to send <strong>0.000001 QOR</strong> to {name.trim() || (valid ? short(contact.trim(), 10, 6) : "them")} with this memo:
               </p>
-              <pre className="signed" style={{ fontSize: 12 }}>{pending ? askMemo(pending.code) : memoPreview}</pre>
+              <pre className="signed" style={{ fontSize: 12 }}>{memoPreview}</pre>
               <div className="row" style={{ marginTop: 18 }}>
                 <button className="btn solid" onClick={ask} disabled={!ready}>
                   {busy ? "Asking…" : pending ? `Record question ${shortCode(pending.code)}` : demo ? "Ask Ada" : "Send the question"}

@@ -1,19 +1,6 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv, type Plugin, type ViteDevServer } from "vite";
 
-// The public REST APIs send no CORS headers, so the browser reaches them
-// through the dev (and preview) server: /lcd-testnet and /lcd-mainnet are
-// forwarded to each network's REST endpoint. In production vercel.json does the same.
-const rest = (target: string) => ({
-  target,
-  changeOrigin: true,
-  rewrite: (p: string) => p.replace(/^\/lcd-(testnet|mainnet)/, ""),
-});
-const proxy = {
-  "/lcd-testnet": rest("https://api-testnet.qore.host"),
-  "/lcd-mainnet": rest("https://api.qore.host"),
-};
-
 /**
  * Local stand-in for Vercel Functions: /api/<name> runs the GET/POST export of api/<name>.ts,
  * the same Web-standard handlers Vercel runs in production.
@@ -72,7 +59,6 @@ export default defineConfig(({ mode }) => {
   Object.assign(process.env, loadEnv(mode, process.cwd(), ""));
   return {
     plugins: [react(), localApi()],
-    server: { port: 5192, strictPort: true, proxy },
-    preview: { proxy },
+    server: { port: 5192, strictPort: true },
   };
 });

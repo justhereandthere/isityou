@@ -18,4 +18,4 @@ the API runs as Vercel Functions (`api/`), locally inside the Vite dev server.
 | `POST /api/ada` | Ada answers a question addressed to her |
 | `POST /api/impostor` | A fresh key tries; `verifyAnswer` gives the verdict; nothing is written |
 
-`pnpm dev` (port 5192), `pnpm test` (158 tests), `pnpm deploy` (prebuilt Build Output to Vercel).
+`pnpm dev` (port 5192), `pnpm test` (166 tests), `pnpm deploy` (prebuilt Build Output to Vercel).

@@ -5,11 +5,13 @@ import { StargateClient } from "@cosmjs/stargate";
 import { EthNativeSigner, deriveUnifiedAccount, msg } from "@qorechain/sdk";
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { ADA_QOR, CHAIN_ID, REST, RPC, askMemo } from "../src/lib/chain.js";
+import { ADA_EVM, ADA_QOR, CHAIN_ID, REST, RPC, askMemo, questionCode } from "../src/lib/chain.js";
 
 const [file, base = "http://localhost:5192"] = process.argv.slice(2);
 const asker = await deriveUnifiedAccount(JSON.parse(readFileSync(file, "utf8")).mnemonic, 0);
-const code = `0x${randomBytes(32).toString("hex")}`;
+const salt = `0x${randomBytes(32).toString("hex")}` as `0x${string}`;
+const seconds = 900;
+const code = questionCode(asker.evm as `0x${string}`, ADA_EVM, seconds, salt);
 
 const a = (await (await fetch(`${REST}/cosmos/auth/v1beta1/accounts/${asker.cosmos}`)).json()) as { account: Record<string, any> };
 const acc = a.account.base_account ?? a.account;
@@ -31,7 +33,7 @@ const post = async (path: string, body: object) => {
   console.log(path, lines.map((l) => l.step).join(" > "), JSON.stringify(lines.at(-1)));
   return lines.at(-1);
 };
-await post("/api/ask", { code, asker: asker.cosmos, contact: ADA_QOR, expiry: String(Math.floor(Date.now() / 1000) + 900), askTx: sent.transactionHash });
+await post("/api/ask", { salt, seconds, asker: asker.cosmos, contact: ADA_QOR, askTx: sent.transactionHash });
 await post("/api/impostor", { code });
 await post("/api/ada", { code });
 await post("/api/ada", { code });
