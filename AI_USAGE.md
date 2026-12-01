@@ -13,7 +13,7 @@ and what the agent could not do.
 | Human | Chose the idea from the agent's shortlist, set the quality bar ("no drop in quality", more than 100 tests), approved every action in the human's own QoreX wallet |
 | Time | One working session on 1 December 2026, from empty scaffold to a deployed, tested, documented app |
 | Code | About 4,300 lines (Solidity, TypeScript, CSS), excluding the generated ABI and the scaffold's libraries |
-| Tests | 195: 37 Foundry tests (every signature real ML-DSA-87, one fuzzed) and 158 vitest tests |
+| Tests | 203: 37 Foundry tests (every signature real ML-DSA-87, one fuzzed) and 166 vitest tests |
 | On chain | The agent deployed the registry, made and funded two accounts, registered their keys, and asked and answered real questions on diana |
 | Commits | Every commit is authored by the human's account; commits the agent wrote carry a `Co-Authored-By: Claude` line |
 
@@ -92,6 +92,22 @@ and what the agent could not do.
   supplies the address, the impostor can answer for their own account. The agent put this warning beside the
   address field, not only in the threat model.
 
+## The AI as an independent security reviewer
+
+On the last day the building agent did not grade its own work. It started a separate reviewer agent with
+read-only access, the code and the docs, and none of the builder's conclusions. The reviewer was asked for
+findings tied to a `file:line` with a concrete attack, and for at least eight attacks the code already stops.
+
+The reviewer reported no way to forge a yes, but four ways to mislead an asker without forging anything: a code read off the chain recorded first by an attacker, a forced one-minute expiry, someone else's confirmation shown as yours, and a key registered after the question by a Q-Day attacker. The agent reproduced all four, redesigned question codes (now derived from asker, contact, time open and a secret salt), required a proven key before asking, added a 'this is not your question' warning, and redeployed. The tests rose from 195 to 203.
+
+The full report, finding by finding, is [docs/AI_SECURITY_REVIEW.md](docs/AI_SECURITY_REVIEW.md). The loop has three steps:
+
+1. An independent AI review.
+2. The building agent reproduces each finding in the code.
+3. A fix with a test, or a documented limit, then deploy and a production smoke test.
+
+That loop is how AI was used on correctness, not only on speed.
+
 ## Bugs and flaws the agent caught
 
 | What | How it was caught | Fix |
@@ -118,7 +134,7 @@ and what the agent could not do.
 
 ```bash
 cd contracts && pnpm install && pnpm run forge-std && forge test      # 37, real ML-DSA-87 via vm.ffi
-cd ../web && pnpm install && pnpm test                                  # 158
+cd ../web && pnpm install && pnpm test                                  # 166
 pnpm dev                                                                # needs .env.local (see .env.example)
 pnpm tsx scripts/e2e.ts <asker.json>                                    # the live-testnet run described above
 ```

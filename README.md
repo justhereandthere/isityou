@@ -102,6 +102,9 @@ asks the registry's `verifyAnswer` (an `eth_call` through the real precompiles).
 
 ## Security in short
 
+An independent AI security review, with what was fixed and what remains, is in
+[docs/AI_SECURITY_REVIEW.md](docs/AI_SECURITY_REVIEW.md).
+
 The full model is in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
 
 - **Only the contact's key can say yes.** The relayer submits and pays gas; whatever it signs, `pqcVerify` refuses.
@@ -117,7 +120,7 @@ cd contracts && pnpm install && pnpm run forge-std && forge test
 
 # web + API (the Vite dev server runs the same handlers as Vercel)
 cd web && pnpm install
-pnpm test                         # 158 tests
+pnpm test                         # 166 tests
 cp .env.example .env.local        # RELAYER_MNEMONIC, ADA_MNEMONIC
 pnpm dev                          # http://localhost:5192
 pnpm tsx scripts/e2e.ts <asker.json>   # ask Ada, impostor, Ada, on the live testnet
