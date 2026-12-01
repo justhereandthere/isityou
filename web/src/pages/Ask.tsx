@@ -1,0 +1,237 @@
+import { useEffect, useMemo, useState } from "react";
+import { ADA_QOR, WINDOWS, askMemo, questionPath, shortCode } from "../lib/chain.js";
+import { freshCode, short } from "../lib/format.js";
+import { sendQor } from "../lib/qorex.js";
+import { isQor, keyStatus, toEvm } from "../lib/read.js";
+import { runSteps, type StepState } from "../lib/steps.js";
+import { remember } from "../lib/names.js";
+import { Shell } from "../ui/Shell.js";
+import { Steps } from "../ui/Steps.js";
+import { useWallet } from "../ui/useWallet.js";
+
+const STEPS = [
+  { id: "qorex", label: "You send the question", sub: "1 uqor to their account, hybrid-signed in QoreX; the memo carries the code" },
+  { id: "transfer", label: "The transfer, checked on chain", sub: "committed, ML-DSA-87 layer verified, from you, to them, with this question's memo" },
+  { id: "dryrun", label: "The registry's checks", sub: "checkAsk, a free dry run" },
+  { id: "window", label: "The relayer's window", sub: "scoped to the registry alone" },
+  { id: "write", label: "Recording the question", sub: "ask on IsItYou" },
+];
+
+type KeyState = { registered: boolean; proven: boolean } | "loading" | null;
+
+export default function Ask() {
+  const demo = new URLSearchParams(location.search).get("to") === "ada";
+  const w = useWallet();
+  const [contact, setContact] = useState(demo ? ADA_QOR : "");
+  const [name, setName] = useState(demo ? "Ada" : "");
+  const [win, setWin] = useState<number>(demo ? WINDOWS[0].seconds : WINDOWS[1].seconds);
+  const [theirKey, setTheirKey] = useState<KeyState>(null);
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<Record<string, StepState>>({});
+  const [err, setErr] = useState<string | null>(null);
+  // If the transfer went out but recording failed, keep it: trying again must not send a second one.
+  const [pending, setPending] = useState<{ code: `0x${string}`; expiry: number; askTx: string; contact: string } | null>(null);
+
+  const valid = isQor(contact.trim());
+  const self = valid && w.wallet && contact.trim() === w.wallet.address;
+  useEffect(() => {
+    if (!valid) return setTheirKey(null);
+    setTheirKey("loading");
+    let live = true;
+    keyStatus(toEvm(contact.trim()))
+      .then((k) => live && setTheirKey(k), () => live && setTheirKey(null));
+    return () => {
+      live = false;
+    };
+  }, [contact, valid]);
+
+  const myKeyOk = !!w.wallet?.key?.registered && !!w.wallet.key.proven;
+  const ready = !!w.wallet && myKeyOk && valid && !self && !busy;
+
+  async function record(p: NonNullable<typeof pending>) {
+    const end = await runSteps("/api/ask", { code: p.code, asker: w.wallet!.address, contact: p.contact, expiry: String(p.expiry), askTx: p.askTx }, (s) =>
+      setProgress({ qorex: { s: "ok", meta: p.askTx }, ...s }),
+    );
+    if (end.step === "done") {
+      setPending(null);
+      location.href = questionPath(p.code) + (demo ? "?demo=1" : "");
+      return;
+    }
+    setErr(String(end.error));
+    setBusy(false);
+  }
+
+  async function ask() {
+    if (!w.wallet || !ready) return;
+    setBusy(true);
+    setErr(null);
+    if (pending) return record(pending);
+    const code = freshCode();
+    const expiry = Math.floor(Date.now() / 1000) + win;
+    const to = contact.trim();
+    setProgress({ qorex: { s: "run" } });
+    try {
+      const res = await sendQor(w.wallet.address, to, 1n, askMemo(code));
+      const p = { code, expiry, askTx: res.txHash, contact: to };
+      if (name.trim()) remember(code, name.trim());
+      setPending(p);
+      await record(p);
+    } catch (e) {
+      setProgress({ qorex: { s: "bad" } });
+      setErr(String((e as Error).message ?? e));
+      setBusy(false);
+    }
+  }
+
+  async function registerKey() {
+    if (!w.wallet) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      await sendQor(w.wallet.address, w.wallet.address, 1n, "Is it you? Registering my post-quantum key");
+      await new Promise((r) => setTimeout(r, 4000));
+      await w.refresh(w.wallet.address, w.wallet.native);
+    } catch (e) {
+      setErr(String((e as Error).message ?? e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const memoPreview = useMemo(() => askMemo(`0x${"4f2a91c07be3".padEnd(64, "0")}`), []);
+
+  return (
+    <Shell here={demo ? "try" : "ask"}>
+      <section className="wrap narrow" style={{ paddingTop: 54 }}>
+        <span className="eyebrow">{demo ? "Try it with Ada" : "Ask someone"}</span>
+        <h1 style={{ margin: "16px 0 18px", fontSize: "clamp(40px, 6vw, 68px)" }}>{demo ? <>Ask Ada if it's <span className="hl">really</span> her.</> : <>Ask the account, <span className="hl">not the chat.</span></>}</h1>
+        <p className="lede">
+          {demo ? (
+            <>
+              Ada is a real testnet account with her own ML-DSA-87 key, which our server holds. Ask her; on the next page, let an impostor try to answer
+              for her first, then let Ada answer.
+            </>
+          ) : (
+            <>
+              Your question goes to their account as a 1 uqor transfer. It shows up in their QoreX activity whatever happened to the chat. Only the
+              key their account registered can answer it.
+            </>
+          )}
+        </p>
+
+        <ol className="try-list">
+          <li data-done={!!w.wallet} data-active="true">
+            <div>
+              <h3>Connect QoreX on the testnet</h3>
+              {w.wallet ? (
+                <p className="mono small muted" style={{ margin: 0 }}>
+                  {w.wallet.address}
+                </p>
+              ) : (
+                <>
+                  <p className="small muted">
+                    Switch QoreX to the testnet first: click its version number seven times, then <em>Switch to testnet (diana)</em>.
+                  </p>
+                  <button className="btn solid" onClick={w.open} disabled={w.busy}>
+                    {w.busy ? "Waiting for QoreX…" : "Connect QoreX"}
+                  </button>
+                </>
+              )}
+              {w.problem && <div className="notice red">{w.problem.message}</div>}
+              {w.wallet && !myKeyOk && (
+                <div className="notice amber">
+                  Your account has no ML-DSA-87 key on chain yet, so it can't send a hybrid-signed question. QoreX registers it with your first
+                  transaction.
+                  <div style={{ marginTop: 10 }}>
+                    <button className="btn sm" onClick={registerKey} disabled={busy}>
+                      Register my key (send myself 0.000001 QOR)
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </li>
+
+          <li data-done={valid && !self} data-active={!!w.wallet}>
+            <div>
+              <h3>{demo ? "Ada's account" : "Who are you asking?"}</h3>
+              <label className="field">
+                <span>Their QoreChain address</span>
+                <input
+                  className="text"
+                  value={contact}
+                  onChange={(e) => {
+                    setContact(e.target.value);
+                    setPending(null);
+                  }}
+                  readOnly={demo}
+                  placeholder="qor1…"
+                  spellCheck={false}
+                  autoComplete="off"
+                  aria-invalid={contact.length > 8 && (!valid || !!self)}
+                />
+              </label>
+              {!demo && (
+                <label className="field">
+                  <span>
+                    What do you call them? <span className="muted" style={{ fontWeight: 400 }}>Optional. Stays in this browser.</span>
+                  </span>
+                  <input className="text" style={{ fontFamily: "var(--body)" }} value={name} onChange={(e) => setName(e.target.value)} placeholder="Tobi" maxLength={40} />
+                </label>
+              )}
+              {self && <div className="notice red">That is your own account. Ask someone else.</div>}
+              {contact.length > 8 && !valid && <div className="notice red">That is not a qor1 account address.</div>}
+              {valid && !self && theirKey === "loading" && <p className="small muted">Looking up their key…</p>}
+              {valid && !self && theirKey && theirKey !== "loading" && (
+                theirKey.registered && theirKey.proven ? (
+                  <div className="notice green">
+                    <strong>They can answer.</strong> Their account has an ML-DSA-87 key on chain, registered with proof of possession.
+                  </div>
+                ) : (
+                  <div className="notice amber">
+                    <strong>They have no post-quantum key yet.</strong> You can still ask: once they send any transaction from QoreX, their key is
+                    registered and they can answer before the question closes.
+                  </div>
+                )
+              )}
+            </div>
+          </li>
+
+          <li data-active={!!w.wallet && valid && !self}>
+            <div>
+              <h3>Send the question</h3>
+              <p className="small muted">How long can they take to answer? After that, no answer counts, and the page says so.</p>
+              <div className="chips" role="group" aria-label="Open for">
+                {WINDOWS.map((o) => (
+                  <button key={o.seconds} className="chip" aria-pressed={win === o.seconds} onClick={() => setWin(o.seconds)} disabled={!!pending}>
+                    {o.label}
+                  </button>
+                ))}
+              </div>
+              <p className="small muted" style={{ margin: "16px 0 6px" }}>
+                QoreX will ask you to send <strong>0.000001 QOR</strong> to {name.trim() || (valid ? short(contact.trim(), 10, 6) : "them")} with this memo:
+              </p>
+              <pre className="signed" style={{ fontSize: 12 }}>{pending ? askMemo(pending.code) : memoPreview}</pre>
+              <div className="row" style={{ marginTop: 18 }}>
+                <button className="btn solid" onClick={ask} disabled={!ready}>
+                  {busy ? "Asking…" : pending ? `Record question ${shortCode(pending.code)}` : demo ? "Ask Ada" : "Send the question"}
+                </button>
+              </div>
+              {(busy || Object.keys(progress).length > 0) && (
+                <div style={{ marginTop: 18 }}>
+                  <Steps steps={STEPS} state={progress} />
+                </div>
+              )}
+              {err && (
+                <div className="notice red">
+                  {err}
+                  {pending && <div style={{ marginTop: 6 }}>Your transfer went through. Press the button again to record it; nothing will be sent twice.</div>}
+                </div>
+              )}
+            </div>
+          </li>
+        </ol>
+      </section>
+    </Shell>
+  );
+}
