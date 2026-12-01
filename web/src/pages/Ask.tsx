@@ -67,7 +67,6 @@ export default function Ask() {
     setErr(null);
     if (pending) return record(pending);
     const code = nextCode;
-    setNextCode(freshCode());
     const expiry = Math.floor(Date.now() / 1000) + win;
     const to = contact.trim();
     setProgress({ qorex: { s: "run" } });
@@ -100,7 +99,8 @@ export default function Ask() {
   }
 
   // The code is drawn when the page opens, so the memo shown is the memo QoreX will show.
-  const [nextCode, setNextCode] = useState(freshCode);
+  // It stays the same until the question is recorded: an unrecorded code is still free to use.
+  const [nextCode] = useState(freshCode);
   const memoPreview = askMemo(nextCode);
 
   return (
