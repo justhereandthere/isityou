@@ -83,7 +83,7 @@ p {
   font-family: var(--mono);
   font-size: 0.86em;
   letter-spacing: -0.01em;
-  word-break: break-all;
+  overflow-wrap: anywhere;
 }
 .muted {
   color: var(--muted);
@@ -174,9 +174,16 @@ p {
   background: var(--ink);
   color: #fff;
 }
+.brand,
+.nav a {
+  white-space: nowrap;
+}
 @media (max-width: 640px) {
   .hide-sm {
     display: none;
+  }
+  .nav a {
+    padding: 8px 10px;
   }
 }
 

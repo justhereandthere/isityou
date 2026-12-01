@@ -15,9 +15,9 @@ export function Shell({ children, here }: { children: ReactNode; here?: string }
             Is it you?
           </a>
           <nav className="nav" aria-label="Main">
-            <a href="/ask" {...cur("ask")}>Ask someone</a>
-            <a href="/ask?to=ada" {...cur("try")}>Try with Ada</a>
-            <a href="/inbox" {...cur("inbox")} className="hide-sm">Inbox</a>
+            <a href="/ask" {...cur("ask")}>Ask<span className="hide-sm"> someone</span></a>
+            <a href="/ask?to=ada" {...cur("try")}>Try<span className="hide-sm"> with Ada</span></a>
+            <a href="/inbox" {...cur("inbox")}>Inbox</a>
             <a href={REPO} className="hide-sm">Code</a>
           </nav>
         </div>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { ADA_QOR, WINDOWS, askMemo, questionPath, shortCode } from "../lib/chain.js";
 import { freshCode, short } from "../lib/format.js";
 import { sendQor } from "../lib/qorex.js";
@@ -66,7 +66,8 @@ export default function Ask() {
     setBusy(true);
     setErr(null);
     if (pending) return record(pending);
-    const code = freshCode();
+    const code = nextCode;
+    setNextCode(freshCode());
     const expiry = Math.floor(Date.now() / 1000) + win;
     const to = contact.trim();
     setProgress({ qorex: { s: "run" } });
@@ -98,7 +99,9 @@ export default function Ask() {
     }
   }
 
-  const memoPreview = useMemo(() => askMemo(`0x${"4f2a91c07be3".padEnd(64, "0")}`), []);
+  // The code is drawn when the page opens, so the memo shown is the memo QoreX will show.
+  const [nextCode, setNextCode] = useState(freshCode);
+  const memoPreview = askMemo(nextCode);
 
   return (
     <Shell here={demo ? "try" : "ask"}>

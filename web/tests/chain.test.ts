@@ -118,3 +118,11 @@ describe("the ABI", () => {
     expect(abi).toEqual(out.abi);
   });
 });
+
+describe("native transaction links", () => {
+  it("use the uppercase hash without 0x", async () => {
+    const { explorerNativeTx } = await import("../src/lib/chain.js");
+    expect(explorerNativeTx("0x" + "ab".repeat(32))).toBe(`https://explore.qore.network/tx/${"AB".repeat(32)}?network=testnet`);
+    expect(explorerNativeTx("CD".repeat(32))).toContain("CD".repeat(32));
+  });
+});

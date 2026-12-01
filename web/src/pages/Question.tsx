@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Hex } from "viem";
-import { ADA_EVM, REFUSALS, askMemo, explorerTx, shortCode, type Verdict } from "../lib/chain.js";
+import { ADA_EVM, REFUSALS, askMemo, explorerNativeTx, explorerTx, shortCode, type Verdict } from "../lib/chain.js";
 import { date, short, until } from "../lib/format.js";
 import { nameFor } from "../lib/names.js";
 import { signText } from "../lib/qorex.js";
@@ -171,7 +171,7 @@ export default function Question({ hex }: { hex: string }) {
       <section className="wrap narrow" style={{ paddingTop: 44 }}>
         <div className="ticket">
           <div className="ticket-head">
-            <span>{q ? `Question to ${name ?? "their account"}` : "Question"}</span>
+            <span>{q ? (iAmContact ? "Question to you" : `Question to ${name ?? "their account"}`) : "Question"}</span>
             <span className="code">{shortCode(code)}</span>
           </div>
 
@@ -200,7 +200,7 @@ export default function Question({ hex }: { hex: string }) {
                 <Check />
               </span>
               <div>
-                <h2>It's really {name ?? "them"}.</h2>
+                <h2>{iAmContact ? "Confirmed: it's you." : `It's really ${name ?? "them"}.`}</h2>
                 <p>
                   Answered {date(q!.answeredAt)} with the ML-DSA-87 key {name ? `${name}'s` : "their"} account registered. The registry checked it with
                   pqcVerify.
@@ -226,7 +226,7 @@ export default function Question({ hex }: { hex: string }) {
                 <Clock />
               </span>
               <div>
-                <h2>Waiting for {name ?? "their key"}.</h2>
+                <h2>{iAmContact ? "Waiting for your answer." : `Waiting for ${name ?? "their key"}.`}</h2>
                 <p>
                   Only the key {name ? `${name}'s` : "their"} account registered can answer. Closes {until(Number(q!.expiry), now)}.
                 </p>
@@ -263,8 +263,8 @@ export default function Question({ hex }: { hex: string }) {
                   </dd>
                   <dt>Asked in</dt>
                   <dd>
-                    <a className="mono" href={explorerTx(q.askTx)} target="_blank" rel="noreferrer">
-                      {short(q.askTx, 12, 8)}
+                    <a className="mono" href={explorerNativeTx(q.askTx)} target="_blank" rel="noreferrer">
+                      {short(q.askTx.slice(2).toUpperCase(), 10, 8)}
                     </a>{" "}
                     <span className="muted small">hybrid-signed transfer</span>
                   </dd>

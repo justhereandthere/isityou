@@ -45,6 +45,8 @@ export const questionPath = (code: string) => `/q/${code.replace(/^0x/, "").toLo
 
 export const explorerTx = (hash: string) =>
   `https://explore.qore.network/tx/${hash.startsWith("0x") && hash.length === 66 && !/[A-F]/.test(hash) ? hash : hash.replace(/^0x/, "").toUpperCase()}?network=testnet`;
+/** A native (Cosmos-lane) transaction: the explorer wants the hash uppercase, without 0x. */
+export const explorerNativeTx = (hash: string) => `https://explore.qore.network/tx/${hash.replace(/^0x/, "").toUpperCase()}?network=testnet`;
 export const explorerAddress = (addr: string) => `https://explore.qore.network/address/${addr}?network=testnet`;
 
 /** IsItYou.Refusal, in words. Index = enum value. */
