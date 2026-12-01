@@ -321,7 +321,7 @@ export default function Question({ hex }: { hex: string }) {
               </>
             ) : iAmContact ? (
               <>
-                <h3 style={{ marginBottom: 8 }}>{short(toQor(q.asker), 10, 6)} is asking if it's really you.</h3>
+                <h3 style={{ marginBottom: 8 }}>{q.asker.toLowerCase() === ADA_EVM.toLowerCase() ? "Ada" : short(toQor(q.asker), 10, 6)} is asking if it's really you.</h3>
                 <p className="small muted">
                   If someone has been messaging them as you, this is how they'll know. Sign the text below in QoreX. Your ML-DSA-87 key signs it, and the
                   registry checks it on chain.

@@ -25,7 +25,7 @@ and what the agent could not do.
 | Designed the contract, the asking transfer, the relayer and the demo characters (Ada and the impostor) | Set the bar: distinct design, no template look, more than 100 tests |
 | Wrote `IsItYou.sol`, its tests, the server, the API, the pages, the styles, the docs | Owns the QoreX wallet the agent used for the browser tests; gave the agent its testnet password for that purpose |
 | Generated and funded the relayer and Ada accounts, registered their keys, deployed | Decided which GitHub account and Vercel team the work goes to |
-| Tested on the live testnet from a script, then in Chrome through the real QoreX extension | Will record the voice-free demo video post on X |
+| Tested on the live testnet from a script, then in Chrome through the real QoreX extension | Posts the demo video on X |
 | Screenshotted every page at desktop and phone widths and fixed what looked wrong | |
 
 ## How the agent worked
@@ -61,6 +61,24 @@ and what the agent could not do.
 8. **Ship and check again.** The same end-to-end script ran against the production URL after the Vercel
    deploy; GitHub Actions runs the contract suite, the type check, the web suite and the build on every push.
 
+## The demo video, made by the agent
+
+- **Recording:** the agent drove the live site in Chrome while recording the screen with `ffmpeg`
+  (avfoundation, cropped and scaled to 1920×1080), logging the second each action started. It asked Ada from
+  QoreX, let the impostor and Ada answer, then had Ada ask the human's account and answered it in QoreX:
+  every on-screen result is a real testnet transaction.
+- **Retakes, for reasons it found itself:** the agent reviewed each take as a contact sheet of frames. Take
+  one never scrolled (a missing semicolon in its injected helper); take two showed the macOS Dock (the
+  cursor was parked at the bottom edge); take three carried a stuck Chrome tab tooltip; take four revealed a
+  real bug: the memo box on the page switched to the next code while QoreX was still approving the first.
+  The agent fixed the bug in the app, redeployed, and recorded take five.
+- **QoreX popups:** approvals open on their own macOS space and record as black; the agent found those
+  frames by brightness and composited the cropped popup over a dimmed still of the page.
+- **Captions and cards:** written in HTML in the app's own typefaces, rendered by headless Chrome to
+  transparent PNGs, overlaid per scene.
+- **Music:** original, synthesized by the agent in Python (numpy): Fmaj9, Am7, Dm9, B♭maj7♯11 at 74 BPM,
+  loudness-normalized to −23 LUFS.
+
 ## Decisions the agent made, and why
 
 - **One question per transfer, one answer per question, a day at most.** Each limit closes a specific
@@ -82,6 +100,7 @@ and what the agent could not do.
 | The header wrapped onto two lines on phones | Screenshot in a 375 px frame (the first phone screenshot was misleading: headless Chrome has a minimum width, so the agent re-shot inside an iframe) | Short nav labels below 640 px |
 | The "asked in" link pointed at an EVM hash format for a native transaction | Reading the question page after the browser run | `explorerNativeTx`, with a test |
 | The memo preview showed a zero-padded fake code | Comparing the page with what QoreX displayed | The code is drawn when the page opens, so the preview is the real memo |
+| The memo box switched to a new code while QoreX was still approving the first | Reviewing a video take frame by frame | The code stays fixed until the question is recorded |
 | The page called the contact "them" while they were reading it | Answering as the contact in the browser | "Waiting for your answer", "Confirmed: it's you" |
 | The `e2e` script would not run from outside the web package (top-level await compiled to CommonJS, packages unresolvable) | Running it | Moved under `web/scripts` |
 | A commit with author flags kept in a shell variable silently failed under zsh | The command's own error output | Author set in the repository's git config |

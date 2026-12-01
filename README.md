@@ -13,6 +13,7 @@ their behalf, not the impostor, not our relayer, and not a future quantum comput
 - **Live:** https://isityou-qore.vercel.app
 - **Try it in a minute:** https://isityou-qore.vercel.app/ask?to=ada: ask Ada, our demo friend, let an impostor answer first, then Ada
 - **Guide for judges:** [docs/TRY_IT.md](docs/TRY_IT.md)
+- **Demo video (2:10):** [download](docs/isityou-demo.mp4)
 - Built for [Build Before Q-Day](https://build.qorechain.io), Quantum Pass track. MIT licence.
 
 ![Is it you?](docs/cover.png)
