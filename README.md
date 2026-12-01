@@ -1,6 +1,6 @@
 # Is it you?
 
-[![ci](https://github.com/justhereandthere/isityou/actions/workflows/ci.yml/badge.svg)](https://github.com/justhereandthere/isityou/actions/workflows/ci.yml)
+[![Built on QoreChain](https://build.qorechain.io/badge/is-it-you.svg)](https://build.qorechain.io/p/is-it-you) [![ci](https://github.com/justhereandthere/isityou/actions/workflows/ci.yml/badge.svg)](https://github.com/justhereandthere/isityou/actions/workflows/ci.yml)
 
 **Ask the account, not the chat.**
 
@@ -13,8 +13,8 @@ their behalf, not the impostor, not our relayer, and not a future quantum comput
 - **Live:** https://isityou-qore.vercel.app
 - **Try it in a minute:** https://isityou-qore.vercel.app/ask?to=ada: ask Ada, our demo friend, let an impostor answer first, then Ada
 - **Guide for judges:** [docs/TRY_IT.md](docs/TRY_IT.md)
-- **Demo video (2:10):** [download](docs/isityou-demo.mp4)
-- Built for [Build Before Q-Day](https://build.qorechain.io), Quantum Pass track. MIT licence.
+- **Demo video (2:10):** [on X](https://x.com/mcgrodeth/status/2127769158897250708) · [download](docs/isityou-demo.mp4)
+- Built for [Build Before Q-Day](https://build.qorechain.io), Quantum Pass track: [project page](https://build.qorechain.io/p/is-it-you). MIT licence.
 
 ![Is it you?](docs/cover.png)
 

@@ -66,5 +66,5 @@ export const REFUSALS = [
 export const VERDICTS = ["open", "confirmed", "expired", "missing"] as const;
 export type Verdict = (typeof VERDICTS)[number];
 
-/** The demo video, as posted on X. Empty until it is posted. */
-export const DEMO_VIDEO = "";
+/** The 2:10 demo, as posted on X. */
+export const DEMO_VIDEO = "https://x.com/mcgrodeth/status/2127769158897250708";
