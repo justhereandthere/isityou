@@ -182,6 +182,12 @@ export default function Ask() {
                   <input className="text" style={{ fontFamily: "var(--body)" }} value={name} onChange={(e) => setName(e.target.value)} placeholder="Tobi" maxLength={40} />
                 </label>
               )}
+              {!demo && (
+                <p className="small muted" style={{ marginTop: -6 }}>
+                  Use the address you already had for them: from an earlier payment, your QoreX contacts or them in person.{" "}
+                  <strong style={{ color: "var(--ink)" }}>Never one the doubtful chat just sent you</strong>; an impostor can answer for their own account.
+                </p>
+              )}
               {self && <div className="notice red">That is your own account. Ask someone else.</div>}
               {contact.length > 8 && !valid && <div className="notice red">That is not a qor1 account address.</div>}
               {valid && !self && theirKey === "loading" && <p className="small muted">Looking up their key…</p>}
