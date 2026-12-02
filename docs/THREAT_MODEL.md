@@ -31,6 +31,9 @@ the account's key, not the person's face.
 | 10 | A compromised relayer records a question with a false asker | Misattribution, no false yes | The registry cannot read native memos; the server checks the transfer. The contact would see the asker named in the text QoreX shows before they sign, and a yes still needs the contact's key. |
 | 11 | The relayer refuses service | Possible | Censorship, never forgery. Anyone can deploy the open contract with their own relayer. |
 | 12 | The relayer's secp256k1 key leaks | Contained | Its EVM window is scoped to the registry with a small cap; everything it can submit is checked by the registry. |
+| 13 | Q-Day on a contact with no key yet: register a key of one's own, then answer | Refused before asking | The server records a question only if the contact's ML-DSA-87 key is already registered and proven, so no key added later answers it (AI review F4). |
+| 14 | Read a code off the chain and record it first, for other people or with another expiry | Refused | The code is `keccak256(asker, contact, time open, salt)`; the salt is seen only by the asker's browser and the server (F1, F2). |
+| 15 | Send someone a link to a real confirmation of a question *they* did not ask | Warned | Unless the viewer asked it, the page says it proves nothing to them and offers to ask their own (F3). |
 
 ## Privacy
 
@@ -41,4 +44,5 @@ and link). The nickname an asker types stays in their browser. Nothing else is s
 
 - Testnet only: `pqcVerify` and `pqcKeyStatus` are not active on mainnet yet.
 - Ada's ML-DSA-87 key is held by the server so visitors can try the flow alone. Ada is a demo, not a person.
+- No per-IP rate limit on the API; an inbox can be flooded with questions (F5, F6). Testnet QOR only.
 - The impostor's tries are `eth_call`s and are not stored (a refused answer would store nothing anyway).
